@@ -1,12 +1,30 @@
+import argparse
 from pathlib import Path
 from mutagen import File
 import os
 import re
-import sys
 
-args = sys.argv
-source_dir = args[1]
-dest_dir = args[2] if args[2][-1] == '/' else args[2] + '/'
+parser = argparse.ArgumentParser()
+parser.add_argument('source_dir', help='Source directory containing music files')
+parser.add_argument('dest_dir', help='Destination directory for organized files')
+parser.add_argument('--dry-run', action='store_true', help='Run program in dry-run mode')
+parser.add_argument('--log-file', help='Output messaging to specified file')
+
+args = parser.parse_args()
+
+source_dir = args.source_dir
+dest_dir = args.dest_dir
+dry_run = args.dry_run
+log_file = args.log_file
+
+
+def log_message(message, log_file=None):
+    if not log_file:
+        print(message)
+        return
+
+    with open(log_file, 'a') as f:
+        f.write(message + '\n')
 
 
 def sanitize_filename(filename):
@@ -26,7 +44,7 @@ def sanitize_filename(filename):
     return filename
 
 if not os.path.isdir(source_dir):
-    raise Exception('Argument #1: ' + source_dir + ' is not a valid directory')
+    raise Exception(f"Argument #1: {source_dir} is not a valid directory")
 
 source_path = Path(source_dir)
 for filepath in source_path.iterdir():
@@ -35,27 +53,38 @@ for filepath in source_path.iterdir():
 
     audio = File(filepath)
     if filepath.suffix.lower() == '.mp3':
-        artist = sanitize_filename(audio.get('TPE1', ['Unknown Artist'])[0])
-        album = sanitize_filename(audio.get('TALB', ['Unknown Album'])[0])
-        title = sanitize_filename(audio.get('TIT2', ['Unknown Title'])[0])
+        artist_name = audio.get('TPE1', [None])[0]
+        album_name = audio.get('TALB', [None])[0]
+        song_title = audio.get('TIT2', [None])[0]
     elif filepath.suffix.lower() in ['.m4a', '.m4p']:
-        artist = sanitize_filename(audio.get('\xa9ART', ['Unknown Artist'])[0])
-        album = sanitize_filename(audio.get('\xa9alb', ['Unknown Album'])[0])
-        title = sanitize_filename(audio.get('\xa9nam', ['Unknown Title'])[0])
+        artist_name = audio.get('\xa9ART', [None])[0]
+        album_name = audio.get('\xa9alb', [None])[0]
+        song_title = audio.get('\xa9nam', [None])[0]
     else:
-        print(f"Skipping unsupported file type: {filepath.suffix}")
+        # Todo: output to log if specified, else terminal
+        log_message(f"Skipping unsupported file type: {filepath.suffix} for file {filepath.name}", log_file)
         continue
 
-    print(filepath)
-    print(f"Artist: {artist}")
-    print(f"Album: {album}")
-    print(f"Title: {title}")
+    if artist_name is None or album_name is None or song_title is None:
+        log_message(
+            f"Invalid metadata for file {filepath.name}: Artist - {artist_name}, Album - {album_name}, Song - {song_title}",
+            log_file,
+        )
+        continue
+
+    artist = sanitize_filename(artist_name)
+    album = sanitize_filename(album_name)
+    title = sanitize_filename(song_title)
 
     song_dest_dir = Path(dest_dir) / artist / album
-    song_dest_dir.mkdir(parents=True, exist_ok=True)
-
     extension = filepath.suffix
     new_filename = title + extension
     dest_file = song_dest_dir / new_filename
+
+    if dry_run:
+        log_message(f"dest_file: {dest_file}", log_file)
+        continue
+
+    song_dest_dir.mkdir(parents=True, exist_ok=True)
     filepath.rename(dest_file)
 
