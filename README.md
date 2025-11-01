@@ -19,6 +19,10 @@ iPods" checkboxes
 8. Your music files are stored in `iPod_Control/Music/`, in a bunch of directories with name `FXX`. Copy these files
 somewhere onto your computer
 
+The instructions above are essentially the same as in [this video](https://www.youtube.com/watch?v=rzKH3CM2U2U), but
+with a few starter steps to setup your iPod connection. I freaked out when I saw the "Synchronizing..." screen and icon
+on my iPod; following those first 5 steps helped put my mind at ease.
+
 ## Organizing your music
 For each directory containing music files, run the following command:
 * Example assumes you are in the project directory, specify project path before `main.py` if not)
